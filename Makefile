@@ -1,4 +1,4 @@
-.PHONY: build test fuzz cover lint vuln fmt tidy check demo
+.PHONY: build test fuzz cover lint vuln fmt tidy check demo icon
 
 build:
 	go build -trimpath -o slk .
@@ -31,3 +31,7 @@ check: tidy lint test vuln
 # Try it on the simulated workspace.
 demo:
 	go run . --demo
+
+# Redraw the app icon (assets/icon.*, internal/notify/icon.png).
+icon:
+	go run ./internal/tools/icon

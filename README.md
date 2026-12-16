@@ -1,4 +1,4 @@
-<p align="center"><img src="assets/icon.svg" width="160" alt="slk: a pink chat bubble with a vim cursor for one eye"></p>
+<p align="center"><img src="assets/icon.svg" width="160" alt="slk: a Slack-style # drawn in green ASCII on black, with a terminal cursor"></p>
 
 # slk
 
