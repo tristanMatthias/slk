@@ -1,0 +1,56 @@
+# Pushing a v* tag writes release notes from the conventional commits since
+# the previous tag, then builds binaries for every platform and attaches them
+# to the release, with checksums and build attestations. `slk update`
+# downloads them.
+name: release
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: write
+  id-token: write
+  attestations: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Generate release notes
+        uses: orhun/git-cliff-action@a9a95522b26fe6403f7bb24031f21fb573d0f5ff # v4.9.1
+        with:
+          config: cliff.toml
+          args: --latest --strip header
+        env:
+          OUTPUT: ${{ runner.temp }}/NOTES.md
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          check-latest: true
+      - name: Build every platform
+        env:
+          CGO_ENABLED: "0"
+        run: |
+          mkdir -p dist
+          for p in linux/amd64 linux/arm64 linux/386 linux/arm darwin/amd64 darwin/arm64 windows/amd64 windows/arm64 windows/386 freebsd/amd64 freebsd/arm64; do
+            os=${p%/*}; arch=${p#*/}; out="dist/slk-$os-$arch"
+            [ "$os" = windows ] && out="$out.exe"
+            GOOS=$os GOARCH=$arch go build -trimpath \
+              -ldflags "-s -w -X github.com/tristanmatthias/slk/internal/update.version=$GITHUB_REF_NAME" \
+              -o "$out" .
+          done
+          (cd dist && sha256sum -- * > checksums.txt)
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: dist/slk-*
+      # A draft until every binary is attached: `slk update` would otherwise
+      # find a release without one.
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          pre=""
+          [[ "$GITHUB_REF_NAME" == *-* ]] && pre="--prerelease"
+          gh release create "$GITHUB_REF_NAME" $pre --draft --title "slk ${GITHUB_REF_NAME#v}" --notes-file "$RUNNER_TEMP/NOTES.md" dist/*
+          gh release edit "$GITHUB_REF_NAME" --draft=false --latest

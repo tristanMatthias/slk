@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <title>slk</title>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2a2340"/>
+      <stop offset="1" stop-color="#15121f"/>
+    </linearGradient>
+    <linearGradient id="body" x1="0.15" y1="0" x2="0.85" y2="1">
+      <stop offset="0" stop-color="#ff7ad9"/>
+      <stop offset="0.55" stop-color="#e043c8"/>
+      <stop offset="1" stop-color="#9b2fd6"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.55" r="0.5">
+      <stop offset="0" stop-color="#e043c8" stop-opacity="0.35"/>
+      <stop offset="1" stop-color="#e043c8" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="shine" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff" stop-opacity="0.45"/>
+      <stop offset="1" stop-color="#fff" stop-opacity="0"/>
+    </linearGradient>
+    <clipPath id="tile"><rect width="512" height="512" rx="112"/></clipPath>
+  </defs>
+
+  <!-- the terminal it lives in -->
+  <g clip-path="url(#tile)">
+    <rect width="512" height="512" fill="url(#bg)"/>
+    <g stroke="#ffffff" stroke-opacity="0.035" stroke-width="2">
+      <path d="M0 96H512M0 160H512M0 224H512M0 288H512M0 352H512M0 416H512M0 480H512"/>
+    </g>
+    <circle cx="256" cy="290" r="230" fill="url(#glow)"/>
+  </g>
+  <circle cx="58" cy="54" r="9" fill="#ff6b6b" opacity="0.85"/>
+  <circle cx="86" cy="54" r="9" fill="#ffd166" opacity="0.85"/>
+  <circle cx="114" cy="54" r="9" fill="#5fe3a1" opacity="0.85"/>
+
+  <!-- speed lines: it's quick -->
+  <g stroke="#7ee0ff" stroke-linecap="round" stroke-width="12">
+    <path d="M420 226H466" opacity="0.9"/>
+    <path d="M432 268H488" opacity="0.6"/>
+    <path d="M424 310H458" opacity="0.35"/>
+  </g>
+
+  <!-- antenna with the brand diamond, a little tilted -->
+  <path d="M262 142 C 264 118, 276 104, 292 94" fill="none" stroke="#c84ad6" stroke-width="10" stroke-linecap="round"/>
+  <g transform="translate(298 84) rotate(-10)">
+    <path d="M0 -30 L 22 0 L 0 30 L -22 0 Z" fill="#ffd166" stroke="#ffb703" stroke-width="3" stroke-linejoin="round"/>
+    <path d="M0 -20 L 9 -4 L 0 0 L -10 -2 Z" fill="#fff" opacity="0.7"/>
+  </g>
+
+  <!-- the bubble: body plus a tail that kicks out like a foot -->
+  <g>
+    <path d="M196 140 H316 C 384 140 420 176 420 244 V 286 C 420 354 384 390 316 390 H 214
+             C 196 406 166 428 120 432 C 138 414 148 396 150 380
+             C 110 364 92 332 92 286 V 244 C 92 176 128 140 196 140 Z"
+          fill="url(#body)"/>
+    <path d="M196 156 H316 C 370 156 400 182 402 228 C 330 206 200 204 110 236 C 114 182 146 156 196 156 Z"
+          fill="url(#shine)"/>
+    <path d="M196 140 H316 C 384 140 420 176 420 244 V 286 C 420 354 384 390 316 390 H 214
+             C 196 406 166 428 120 432 C 138 414 148 396 150 380
+             C 110 364 92 332 92 286 V 244 C 92 176 128 140 196 140 Z"
+          fill="none" stroke="#ffffff" stroke-opacity="0.18" stroke-width="4"/>
+  </g>
+
+  <!-- face -->
+  <!-- left eye: looking over at its cursor eye -->
+  <ellipse cx="196" cy="254" rx="34" ry="38" fill="#fffaf0"/>
+  <circle cx="208" cy="250" r="17" fill="#1b1528"/>
+  <circle cx="214" cy="243" r="6" fill="#fff"/>
+  <!-- raised brow: up to something -->
+  <path d="M158 196 Q 190 168 228 190" fill="none" stroke="#5a1670" stroke-width="9" stroke-linecap="round"/>
+
+  <!-- right eye: a vim block cursor -->
+  <rect x="290" y="218" width="50" height="74" rx="6" fill="#fffaf0"/>
+  <rect x="290" y="218" width="50" height="74" rx="6" fill="none" stroke="#5a1670" stroke-opacity="0.25" stroke-width="3"/>
+  <path d="M296 302 H334" stroke="#fffaf0" stroke-width="6" stroke-linecap="round" opacity="0.55"/>
+  <path d="M282 210 Q 316 194 350 190" fill="none" stroke="#5a1670" stroke-width="9" stroke-linecap="round"/>
+
+  <!-- cheeks and a smirk -->
+  <ellipse cx="158" cy="314" rx="22" ry="13" fill="#ff9be6" opacity="0.7"/>
+  <ellipse cx="362" cy="314" rx="22" ry="13" fill="#ff9be6" opacity="0.7"/>
+  <path d="M226 322 Q 262 352 306 318" fill="none" stroke="#3a0f4a" stroke-width="10" stroke-linecap="round"/>
+  <path d="M300 312 L 312 322" stroke="#3a0f4a" stroke-width="8" stroke-linecap="round"/>
+</svg>

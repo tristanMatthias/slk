@@ -1,0 +1,10 @@
+.DS_Store
+
+# built
+/slk
+/dist/
+/bin/
+/coverage.out
+
+# browser automation snapshots
+.playwright-mcp/
