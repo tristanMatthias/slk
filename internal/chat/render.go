@@ -74,7 +74,10 @@ func sig(st *store.Store, m slack.Message) string {
 	}
 	h.Write([]byte(st.PicSig(m)))
 	for _, a := range m.Attachments {
-		h.Write([]byte(a.Title + a.Text + a.Fallback))
+		h.Write([]byte(a.Title + a.Text + a.Fallback + a.Pretext))
+		for _, f := range a.Fields {
+			h.Write([]byte(f.Title + f.Value))
+		}
 	}
 	_, _ = fmt.Fprint(h, m.Edited, m.ReplyCount, m.LatestReply, m.Pending, m.Broadcast, len(m.ReplyUsers))
 	return strconv.FormatUint(h.Sum64(), 36)
@@ -251,8 +254,17 @@ func attachment(st *store.Store, a slack.Attachment, w int) []string {
 	switch {
 	case a.Text != "":
 		md(a.Text, 8)
-	case a.Title == "" && a.Fallback != "":
+	case a.Title == "" && a.Pretext == "" && len(a.Fields) == 0 && a.Fallback != "":
 		md(a.Fallback, 4)
+	}
+	if len(a.Fields) > 0 {
+		var fs []string
+		for _, f := range a.Fields {
+			if f.Value != "" {
+				fs = append(fs, "*"+f.Title+"* "+f.Value)
+			}
+		}
+		md(strings.Join(fs, "\n"), 8)
 	}
 	return out
 }

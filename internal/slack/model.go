@@ -2,6 +2,7 @@ package slack
 
 import (
 	"cmp"
+	"encoding/json"
 	"strconv"
 	"strings"
 	"time"
@@ -94,12 +95,42 @@ func (f File) IsImage() bool {
 
 // Attachment is the old-style rich content bots send.
 type Attachment struct {
-	Title    string `json:"title,omitempty"`
-	Pretext  string `json:"pretext,omitempty"`
-	Text     string `json:"text,omitempty"`
-	Fallback string `json:"fallback,omitempty"`
-	Color    string `json:"color,omitempty"`
-	Link     string `json:"title_link,omitempty"`
+	Title    string  `json:"title,omitempty"`
+	Pretext  string  `json:"pretext,omitempty"`
+	Text     string  `json:"text,omitempty"`
+	Fallback string  `json:"fallback,omitempty"`
+	Color    string  `json:"color,omitempty"`
+	Link     string  `json:"title_link,omitempty"`
+	Fields   []Field `json:"fields,omitempty"`
+	// Blocks is the attachment's Block Kit, which slk reads into Text.
+	Blocks []json.RawMessage `json:"blocks,omitempty"`
+}
+
+// Field is a label and its value, in an attachment's table.
+type Field struct {
+	Title string `json:"title,omitempty"`
+	Value string `json:"value,omitempty"`
+}
+
+// Summary is what a message says in a line: its text, or else what its
+// attachments say.
+func (m Message) Summary() string {
+	if strings.TrimSpace(m.Text) != "" {
+		return m.Text
+	}
+	for _, a := range m.Attachments {
+		for _, s := range []string{a.Pretext, a.Title, a.Text, a.Fallback} {
+			if strings.TrimSpace(s) != "" {
+				return s
+			}
+		}
+	}
+	for _, f := range m.Files {
+		if f.Title != "" {
+			return f.Title
+		}
+	}
+	return ""
 }
 
 // Message is a message, in a channel or a thread.

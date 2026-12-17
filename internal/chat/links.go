@@ -135,7 +135,7 @@ func linkLine(st *store.Store, l slack.Link) ui.Line {
 		}
 		line := ui.L(ui.Raw("💬 "), ui.S("a "+what+" in "+where, ui.Plain))
 		if m, ok := st.Message(l.Ref.Channel, l.Ref.TS); ok && l.Ref.TS != "" {
-			line = append(line, ui.S("  "+st.Author(m)+": "+ui.Truncate(st.Plain(m.Text), 40), ui.Dim))
+			line = append(line, ui.S("  "+st.Author(m)+": "+ui.Truncate(st.Plain(m.Summary()), 40), ui.Dim))
 		}
 		return line
 	case slack.LinkChannel:

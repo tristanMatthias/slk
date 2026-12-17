@@ -38,6 +38,8 @@ type snapshot struct {
 	More     map[string]bool            `json:"more"`
 	Opened   []string                   `json:"opened"`
 	Drafts   map[string]string          `json:"drafts"`
+	// Strangers are people from other organizations, looked up one by one.
+	Strangers []slack.User `json:"strangers,omitempty"`
 }
 
 const snapshotVersion = 1
@@ -90,6 +92,12 @@ func (s *Store) Load() {
 	if snap.Drafts != nil {
 		s.Drafts = snap.Drafts
 	}
+	if len(snap.Strangers) > 0 {
+		s.strange.known = make(map[string]slack.User, len(snap.Strangers))
+		for _, u := range snap.Strangers {
+			s.strange.known[u.ID] = u
+		}
+	}
 }
 
 // remember is that a conversation was opened: its messages are kept.
@@ -109,6 +117,9 @@ func (s *Store) snapshot() snapshot {
 		Infos: make(map[string]slack.Info, len(s.Infos)), Activity: s.Activity.Data, Reacted: s.Reacted.Data,
 		Msgs: map[string][]slack.Message{}, More: map[string]bool{}, Opened: slices.Clone(s.opened),
 		Drafts: map[string]string{}}
+	for _, u := range s.strange.known {
+		snap.Strangers = append(snap.Strangers, u)
+	}
 	for k, v := range s.Infos {
 		snap.Infos[k] = v
 	}

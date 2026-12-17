@@ -37,11 +37,14 @@ type World struct {
 	Latency     time.Duration
 	Snooze      string          // minutes, while snoozed
 	Away        map[string]bool // who's away; everyone else is active
-	Calls       []string        // every method called, in order
-	Fail        map[string]string
-	clock       time.Time
-	seq         int
-	sock        sockets
+	// Outsiders are people from other organizations: in shared channels,
+	// known to users.info but not in users.list.
+	Outsiders []slack.User
+	Calls     []string // every method called, in order
+	Fail      map[string]string
+	clock     time.Time
+	seq       int
+	sock      sockets
 }
 
 // New is the workspace as it starts.
@@ -251,7 +254,7 @@ func (w *World) answer(method string, q url.Values) (any, string) {
 		}
 		return nil, "user_not_found"
 	case "users.info":
-		for _, u := range w.Users {
+		for _, u := range append(slices.Clone(w.Users), w.Outsiders...) {
 			if u.ID == q.Get("user") {
 				return obj{"user": obj{"id": u.ID, "name": u.Name, "profile": obj{"display_name": u.Display, "real_name": u.RealName}}}, ""
 			}

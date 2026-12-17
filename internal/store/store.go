@@ -84,6 +84,7 @@ type Store struct {
 	todoDirty    bool
 	viewUndo     []viewStep
 	presence     map[string]*presence
+	strange      strangers
 	presenceBusy bool
 	presenceNext time.Time
 	viewRedo     []viewStep
@@ -142,6 +143,9 @@ func (s *Store) Update(msg tea.Msg) (cmd tea.Cmd, mine bool) {
 		}
 	}
 	look := s.lookPresence() // whoever's been shown since
+	if look == nil {
+		look = s.lookStrangers()
+	}
 	if look != nil {
 		c, mine := s.Update(msg)
 		return tea.Batch(look, c), mine
@@ -149,6 +153,8 @@ func (s *Store) Update(msg tea.Msg) (cmd tea.Cmd, mine bool) {
 	switch m := msg.(type) {
 	case presenceMsg:
 		return s.gotPresence(m), true
+	case strangersMsg:
+		return s.gotStrangers(m), true
 	case doMsg:
 		return m.do(), true
 	case liveTick:
@@ -171,7 +177,7 @@ func (s *Store) Update(msg tea.Msg) (cmd tea.Cmd, mine bool) {
 // Start loads what every page needs, and starts the live feed and saving.
 func (s *Store) Start() tea.Cmd {
 	return tea.Batch(s.Me.Use(), s.Users.Use(), s.Convs.Use(), s.Activity.Use(), s.Reacted.Use(),
-		s.startLive(), s.startSocket(), s.loadFeed(), s.waitAsync(), tea.Tick(saveEvery, func(time.Time) tea.Msg { return saveTick{} }))
+		s.startLive(), s.startSocket(), s.loadFeed(), s.waitAsync(), s.refillBlank(), tea.Tick(saveEvery, func(time.Time) tea.Msg { return saveTick{} }))
 }
 
 func changed() tea.Cmd { return ui.Emit(ChangedMsg{}) }
@@ -215,12 +221,18 @@ func (s *Store) User(id string) slack.User {
 	if id == "USLACKBOT" { // not in users.list
 		return slack.User{ID: id, Name: "slackbot", RealName: "Slackbot", Bot: true}
 	}
+	if u, ok := s.stranger(id); ok {
+		return u
+	}
 	return slack.User{ID: id}
 }
 
 // UserName is how someone is shown, for slack.Names.
 func (s *Store) UserName(id string) string {
 	if u, ok := s.users[id]; ok {
+		return u.Label()
+	}
+	if u, ok := s.stranger(id); ok {
 		return u.Label()
 	}
 	return ""
@@ -248,7 +260,7 @@ func (s *Store) Author(m slack.Message) string {
 // IsBot is whether a message is from a bot.
 func (s *Store) IsBot(m slack.Message) bool {
 	if m.User != "" { // a person's message stays theirs, even sent through an app (as slk's are)
-		return s.users[m.User].Bot
+		return s.User(m.User).Bot
 	}
 	return m.BotID != "" || m.Username != ""
 }

@@ -8,6 +8,7 @@
 package slack
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -16,6 +17,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"sync/atomic"
@@ -313,20 +315,21 @@ func (c *Client) Info(channel string) (Info, error) {
 
 // wireMessage is a message as Slack sends it.
 type wireMessage struct {
-	Type        string       `json:"type"`
-	Subtype     string       `json:"subtype"`
-	TS          string       `json:"ts"`
-	ThreadTS    string       `json:"thread_ts"`
-	User        string       `json:"user"`
-	Username    string       `json:"username"`
-	BotID       string       `json:"bot_id"`
-	Text        string       `json:"text"`
-	ReplyCount  int          `json:"reply_count"`
-	LatestReply string       `json:"latest_reply"`
-	ReplyUsers  []string     `json:"reply_users"`
-	Reactions   []Reaction   `json:"reactions"`
-	Files       []File       `json:"files"`
-	Attachments []Attachment `json:"attachments"`
+	Type        string            `json:"type"`
+	Subtype     string            `json:"subtype"`
+	TS          string            `json:"ts"`
+	ThreadTS    string            `json:"thread_ts"`
+	User        string            `json:"user"`
+	Username    string            `json:"username"`
+	BotID       string            `json:"bot_id"`
+	Text        string            `json:"text"`
+	ReplyCount  int               `json:"reply_count"`
+	LatestReply string            `json:"latest_reply"`
+	ReplyUsers  []string          `json:"reply_users"`
+	Reactions   []Reaction        `json:"reactions"`
+	Files       []File            `json:"files"`
+	Attachments []Attachment      `json:"attachments"`
+	Blocks      []json.RawMessage `json:"blocks"`
 	Edited      *struct {
 		TS string `json:"ts"`
 	} `json:"edited"`
@@ -344,6 +347,20 @@ func (w wireMessage) message(channel string) Message {
 		Broadcast: w.Subtype == "thread_broadcast"}
 	if m.Username == "" && w.BotProfile != nil {
 		m.Username = w.BotProfile.Name
+	}
+	// what Slack shows for an app's message is its blocks, not its text
+	if b := blocksText(w.Blocks, strings.TrimSpace(w.Text) != ""); b != "" {
+		m.Text = b
+	}
+	if len(m.Attachments) > 0 {
+		m.Attachments = slices.Clone(m.Attachments)
+		for i := range m.Attachments {
+			a := &m.Attachments[i]
+			if b := blocksText(a.Blocks, false); b != "" && a.Text == "" {
+				a.Text = b
+			}
+			a.Blocks = nil
+		}
 	}
 	if m.ThreadTS == "" && w.Permalink != "" { // search results say so only in the link
 		if u, err := url.Parse(w.Permalink); err == nil {
@@ -376,6 +393,29 @@ func (c *Client) History(channel, latest, oldest string, limit int) (msgs []Mess
 	}
 	err = c.call("conversations.history", vals("channel", channel, "latest", latest, "oldest", oldest, "limit", strconv.Itoa(limit), "inclusive", "false"), &r)
 	return messages(channel, r.Messages), r.HasMore, err
+}
+
+// Message is the one message at channel/ts, in a thread or not.
+func (c *Client) Message(channel, ts, thread string) (Message, error) {
+	if thread != "" && thread != ts {
+		msgs, err := c.Replies(channel, thread)
+		for _, m := range msgs {
+			if m.TS == ts {
+				return m, nil
+			}
+		}
+		return Message{}, cmp.Or(err, error(&Error{Code: "message_not_found"}))
+	}
+	var r struct {
+		Messages []wireMessage `json:"messages"`
+	}
+	if err := c.call("conversations.history", vals("channel", channel, "latest", ts, "oldest", ts, "limit", "1", "inclusive", "true"), &r); err != nil {
+		return Message{}, err
+	}
+	if len(r.Messages) == 0 {
+		return Message{}, &Error{Code: "message_not_found"}
+	}
+	return r.Messages[0].message(channel), nil
 }
 
 // Replies is a thread: its first message, then every reply, oldest first.

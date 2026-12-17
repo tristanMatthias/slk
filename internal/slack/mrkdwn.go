@@ -24,6 +24,7 @@ type Names interface {
 var (
 	angleRE  = regexp.MustCompile(`<([^<>\s][^<>]*)>`)
 	boldRE   = regexp.MustCompile(`(^|[\s(\[{>~_"'])\*([^*\n]+?)\*($|[\s)\]}.,;:!?~_"'])`)
+	italicRE = regexp.MustCompile(`(^|[\s(\[{>*~"'])_([^_\n]+?)_($|[\s)\]}.,;:!?*~"'])`)
 	strikeRE = regexp.MustCompile(`(^|[\s(\[{>*_"'])~([^~\n]+?)~($|[\s)\]}.,;:!?*_"'])`)
 	skinRE   = regexp.MustCompile(`::skin-tone-\d:`)
 	// lead are what would start something in markdown at the start of a
@@ -69,7 +70,7 @@ func inline(text string, names Names, me string) string {
 
 func convertLine(l string, names Names, me string) string {
 	// `code` stays as it is
-	segs := strings.Split(l, "`")
+	segs := codeSplit(l)
 	for i := range segs {
 		if i%2 == 1 && i < len(segs)-1 {
 			segs[i] = html.UnescapeString(segs[i])
@@ -87,6 +88,30 @@ func convertLine(l string, names Names, me string) string {
 		segs[i] = s
 	}
 	return strings.Join(segs, "`")
+}
+
+// codeSplit is l split at its backticks, except those inside a <link|`label`>:
+// apps like GitHub put code in a link's label, and it's still a link.
+func codeSplit(l string) []string {
+	if !strings.Contains(l, "<") {
+		return strings.Split(l, "`")
+	}
+	var segs []string
+	in, start := false, 0
+	for i := 0; i < len(l); i++ {
+		switch l[i] {
+		case '<':
+			in = true
+		case '>':
+			in = false
+		case '`':
+			if !in {
+				segs = append(segs, l[start:i])
+				start = i + 1
+			}
+		}
+	}
+	return append(segs, l[start:])
 }
 
 // unescape turns Slack's &amp; &lt; &gt; back, escaping < and > for
@@ -182,6 +207,9 @@ func Plain(text string, names Names, me string) string {
 		}
 		return firstOf(label, target)
 	})
+	for _, re := range []*regexp.Regexp{boldRE, strikeRE, italicRE} { // *bold* is just bold
+		text = re.ReplaceAllString(text, "$1$2$3")
+	}
 	text = html.UnescapeString(text)
 	text = EmojiText(text)
 	return strings.Join(strings.Fields(text), " ")

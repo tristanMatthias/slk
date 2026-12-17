@@ -135,7 +135,7 @@ func (f filter) has(st *store.Store, it store.Item) bool {
 }
 
 func (m *Model) shown(it store.Item) bool {
-	return filters[m.filter].has(m.st, it) && m.search.Match(m.st.Author(it.Message), m.st.Plain(it.Text), m.st.Title(it.Channel))
+	return filters[m.filter].has(m.st, it) && m.search.Match(m.st.Author(it.Message), m.st.Plain(it.Summary()), m.st.Title(it.Channel))
 }
 
 // build lists what's shown, keeping the cursor on its item, or where it was
@@ -340,7 +340,7 @@ func (m *Model) row(it store.Item, sel bool, w int) []string {
 	if seen {
 		text = ui.Soft
 	}
-	lines := ui.Clamp(m.st.Plain(it.Text), w-6, 1)
+	lines := ui.Clamp(m.st.Plain(it.Summary()), w-6, 1)
 	excerpt := ""
 	if len(lines) > 0 {
 		excerpt = lines[0]
@@ -364,7 +364,7 @@ func (m *Model) preview(w int) string {
 		ui.S("  in "+m.st.Title(it.Channel), ui.FgS(ui.Cyan))).Render(w, nil), "")
 	if it.IsReply() {
 		if root, ok := m.rootOf(it); ok {
-			for _, l := range ui.Clamp(m.st.Author(root)+": "+m.st.Plain(root.Text), w-2, 3) {
+			for _, l := range ui.Clamp(m.st.Author(root)+": "+m.st.Plain(root.Summary()), w-2, 3) {
 				lines = append(lines, ui.FgS(ui.Border).Render("│ ")+ui.Dim.Render(l))
 			}
 			lines = append(lines, "")

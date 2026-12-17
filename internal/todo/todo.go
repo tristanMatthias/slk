@@ -305,7 +305,7 @@ func (m *Model) arrange(keep string) {
 }
 
 func (m *Model) matches(it item) bool {
-	return m.search.Match(m.st.Author(it.Message), m.st.Plain(it.Text), m.st.Title(it.Channel))
+	return m.search.Match(m.st.Author(it.Message), m.st.Plain(it.Summary()), m.st.Title(it.Channel))
 }
 
 func (m *Model) layout(keep string) {
@@ -667,7 +667,7 @@ func (m *Model) line(r row, cursor bool, w int) string {
 	if it.IsReply() {
 		l = append(l, ui.S("🧵 ", ui.Dim))
 	}
-	l = append(l, ui.S(m.st.Plain(it.Text), text))
+	l = append(l, ui.S(m.st.Plain(it.Summary()), text))
 	return ui.Spread(l, ui.Age(it.Time(), true), w, bg)
 }
 

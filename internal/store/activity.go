@@ -2,8 +2,11 @@ package store
 
 import (
 	"slices"
+	"strings"
 	"sync"
 	"time"
+
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/tristanmatthias/slk/internal/slack"
 )
@@ -185,4 +188,42 @@ func (s *Store) Unviewed() int {
 		}
 	}
 	return n
+}
+
+// refillBlank fetches again what's on your activity with nothing to show:
+// app messages slk kept before it read Block Kit.
+func (s *Store) refillBlank() tea.Cmd {
+	if s.Slack == nil {
+		return nil
+	}
+	var want []slack.Message
+	for _, it := range s.Activity.Data {
+		if strings.TrimSpace(it.Summary()) == "" && len(it.Files) == 0 && len(want) < 40 {
+			want = append(want, it.Message)
+		}
+	}
+	if len(want) == 0 {
+		return nil
+	}
+	return func() tea.Msg {
+		got := map[string]slack.Message{}
+		for _, m := range want {
+			if f, err := s.Slack.Message(m.Channel, m.TS, m.ThreadTS); err == nil {
+				got[f.Key()] = f
+			}
+		}
+		return do(func() tea.Cmd {
+			fill := func(x *slack.Message) {
+				if f, ok := got[x.Key()]; ok {
+					x.Text, x.Attachments, x.Files = f.Text, f.Attachments, f.Files
+				}
+			}
+			for i := range s.Activity.Data {
+				fill(&s.Activity.Data[i].Message)
+			}
+			s.eachMessage(fill)
+			s.dirty = true
+			return changed()
+		})
+	}
 }

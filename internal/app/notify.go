@@ -51,7 +51,7 @@ func (m *Model) notify(it store.Item) tea.Cmd {
 	if !c.IsDM() {
 		text += " in " + st.Title(it.Channel)
 	}
-	body := st.Plain(it.Text)
+	body := st.Plain(it.Summary())
 	cmds := []tea.Cmd{ui.Toast(text + ": " + body)}
 	if m.paused() {
 		return cmds[0]

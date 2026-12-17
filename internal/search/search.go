@@ -210,7 +210,7 @@ func (m *Model) row(f slack.Found, sel bool, w int) []string {
 	if f.IsReply() {
 		first = append(first, ui.S(" 🧵", ui.Dim))
 	}
-	lines := ui.Clamp(m.st.Plain(f.Text), w-4, 1)
+	lines := ui.Clamp(m.st.Plain(f.Summary()), w-4, 1)
 	text := ""
 	if len(lines) > 0 {
 		text = lines[0]
