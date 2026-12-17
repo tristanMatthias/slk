@@ -45,6 +45,7 @@ func Version() string {
 type Release struct {
 	Tag    string  `json:"tag_name"`
 	URL    string  `json:"html_url"`
+	Notes  string  `json:"body"`
 	Assets []Asset `json:"assets"`
 }
 
@@ -76,14 +77,14 @@ func Latest() (Release, error) {
 }
 
 // Check returns the latest release if it's newer than the running build,
-// has a build for this machine, and you haven't been told of it already.
+// has a build for this machine, and you haven't skipped it.
 // Dev builds never see updates; SLK_NO_UPDATE_CHECK turns it off.
 func Check() (Release, bool) {
 	if os.Getenv("SLK_NO_UPDATE_CHECK") != "" || Version() == "dev" {
 		return Release{}, false
 	}
 	r, err := Latest()
-	if err != nil || !Newer(r.Tag, Version()) || !r.HasBuild() {
+	if err != nil || !Newer(r.Tag, Version()) || !r.HasBuild() || skipped.Get("") == r.Tag {
 		return r, false
 	}
 	return r, true
@@ -267,15 +268,11 @@ func Cleanup() {
 	}
 }
 
-// Told is whether you've been told of tag already, and remembers you have.
-func Told(tag string) bool {
-	told := state.Setting[string]{Key: "update.told"}
-	if told.Get("") == tag {
-		return true
-	}
-	told.Set(tag)
-	return false
-}
+// skipped is the release you said not to be offered again.
+var skipped = state.Setting[string]{Key: "update.skipped"}
+
+// Skip stops tag being offered; a later release is offered as usual.
+func Skip(tag string) { skipped.Set(tag) }
 
 // Run is the `slk update` command.
 func Run(w io.Writer) error {

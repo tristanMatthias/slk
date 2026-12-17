@@ -24,8 +24,10 @@ for elsewhere, `SLK_VERSION` for a specific release). On Windows, download the
 go install github.com/tristanmatthias/slk@latest
 ```
 
-slk tells you when a newer release is out; `slk update` installs it over the one
-you have (checksum-verified). Set `SLK_NO_UPDATE_CHECK=1` to turn the check off.
+When a newer release is out, slk shows what's new and offers to upgrade: `u`
+installs it (checksum-verified) and restarts where you were, `s` skips that
+version, `esc` asks again next time. `slk update` does the same from the shell.
+Set `SLK_NO_UPDATE_CHECK=1` to turn the check off.
 
 ## Set up
 

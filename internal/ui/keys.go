@@ -108,6 +108,8 @@ var K = struct {
 	Dialog struct{ Yes, No Key }
 	// Help closes the ? overlay.
 	Help struct{ Close Key }
+	// Update answers the new-release modal.
+	Update struct{ Upgrade, Skip, Later Key }
 	// PR is kept for the markdown view's merge hint, which slk doesn't use.
 	PR struct{ Merge Key }
 }{
@@ -160,5 +162,6 @@ var K = struct {
 	Panes:  struct{ Switch, Left, Right Key }{Switch: key("tab", "ctrl+w"), Left: key("ctrl+h"), Right: key("ctrl+l")},
 	Dialog: struct{ Yes, No Key }{Yes: key("y", "enter"), No: key("n", "esc")},
 	Help:   struct{ Close Key }{Close: key("?", "esc", "q")},
+	Update: struct{ Upgrade, Skip, Later Key }{Upgrade: key("u", "enter"), Skip: key("s"), Later: key("esc", "q", "l")},
 	PR:     struct{ Merge Key }{Merge: key("M")},
 }

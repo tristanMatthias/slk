@@ -56,6 +56,8 @@ type Model struct {
 	ask      *ui.Asker
 	switcher *ui.Switcher
 	help     ui.Help
+	update   updatePrompt
+	restart  bool
 	toast    ui.ToastMsg
 	toastID  int
 	comp     *lipgloss.Compositor
@@ -87,7 +89,7 @@ func New(st *store.Store, pages ...Page) *Model {
 func (m *Model) top() ui.Screen { return m.stack[len(m.stack)-1] }
 
 func (m *Model) Init() tea.Cmd {
-	cmds := []tea.Cmd{m.store.Start(), ui.Query()}
+	cmds := []tea.Cmd{m.store.Start(), ui.Query(), checkUpdate, pollUpdates()}
 	for _, p := range m.pages {
 		cmds = append(cmds, p.Screen.Init())
 	}
@@ -154,6 +156,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, nil
 	}
 	cmd := m.handle(msg)
+	m.offerUpdate()
 	if !m.shimmering && ui.Animating() {
 		m.shimmering = true
 		cmd = tea.Batch(cmd, ui.NextFrame())
@@ -238,6 +241,18 @@ func (m *Model) route(msg tea.Msg) tea.Cmd {
 		return nil
 	case tea.KeyPressMsg:
 		return m.key(msg)
+	case updateTickMsg:
+		if m.update.open {
+			return pollUpdates()
+		}
+		return tea.Batch(checkUpdate, pollUpdates())
+	case updateFoundMsg:
+		if m.update.shown != msg.rel.Tag && !m.update.open {
+			m.update = updatePrompt{shown: msg.rel.Tag, rel: msg.rel, waiting: true}
+		}
+		return nil
+	case updateDoneMsg:
+		return m.updateDone(msg)
 	case tea.MouseClickMsg:
 		if m.modal() && !m.help.Open || msg.Button != tea.MouseLeft {
 			return nil
@@ -277,6 +292,9 @@ func (m *Model) route(msg tea.Msg) tea.Cmd {
 func (m *Model) key(msg tea.KeyPressMsg) tea.Cmd {
 	if ui.K.App.ForceQuit.Matches(msg) && !m.top().Typing() && m.switcher == nil && !m.composer.Open {
 		return tea.Quit
+	}
+	if m.update.open {
+		return m.updateKey(msg)
 	}
 	if c := m.confirm; c != nil {
 		m.confirm = nil
@@ -348,7 +366,7 @@ type Messager interface {
 }
 
 func (m *Model) modal() bool {
-	return m.composer.Open || m.confirm != nil || m.pick != nil || m.ask != nil || m.switcher != nil || m.help.Open
+	return m.composer.Open || m.confirm != nil || m.pick != nil || m.ask != nil || m.switcher != nil || m.help.Open || m.update.open
 }
 
 func (m *Model) askUpdate(msg tea.Msg) tea.Cmd {
@@ -528,6 +546,9 @@ func (m *Model) View() tea.View {
 	}
 	if m.composer.Open {
 		layers = append(layers, ui.Center(m.composer.View(m.w), m.w, m.h, 10, "composer"))
+	}
+	if m.update.open {
+		layers = append(layers, ui.Center(updateView(&m.update, m.w, m.h), m.w, m.h, 18, "update"))
 	}
 	m.comp = lipgloss.NewCompositor(layers...)
 	canvas := lipgloss.NewCanvas(m.w, m.h).Compose(m.comp)

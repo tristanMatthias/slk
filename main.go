@@ -127,6 +127,7 @@ func run(st *store.Store, start *ui.OpenMsg) {
 		app.Page{Title: "Todo", Emoji: "✅", Key: ui.K.App.Todo, Screen: todo.New(st)},
 		app.Page{Title: "Search", Emoji: "🔎", Key: ui.K.App.Search, Screen: search.New(st)},
 	)
+	m.StartOn(update.ResumePage()) // back where you were, after an update
 	p := tea.NewProgram(m)
 	notify.Prepare()
 	stop := notify.Listen(func(link string) { // a notification was clicked
@@ -138,16 +139,17 @@ func run(st *store.Store, start *ui.OpenMsg) {
 	if start != nil {
 		go func() { time.Sleep(50 * time.Millisecond); p.Send(*start) }()
 	}
-	go func() { // a newer release: said once
-		if r, ok := update.Check(); ok && !update.Told(r.Tag) {
-			p.Send(ui.ToastMsg{Text: "✨ slk " + r.Tag + " is out: quit and run slk update"})
-		}
-	}()
 	_, err := p.Run()
 	st.Close()
 	m.Save()
 	if err != nil {
 		fail(err)
+	}
+	if m.Restart() { // an update was installed: carry on in the new version
+		stop()
+		if err := update.Restart(m.Page()); err != nil {
+			fail(fmt.Errorf("restart failed, run slk again: %w", err))
+		}
 	}
 }
 
