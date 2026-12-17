@@ -8,14 +8,24 @@ made of key tables, and a shared design system.
 
 ## Install
 
-Download a binary for your platform from the
-[releases](https://github.com/tristanMatthias/slk/releases), or with Go:
+On macOS, Linux or FreeBSD (no Go needed):
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/tristanMatthias/slk/main/install.sh | sh
+```
+
+It downloads the right build from the
+[releases](https://github.com/tristanMatthias/slk/releases), checks it against
+the release's checksums, and puts it in `~/.local/bin` (set `SLK_INSTALL_DIR`
+for elsewhere, `SLK_VERSION` for a specific release). On Windows, download the
+`.exe` from the releases. Or with Go:
 
 ```sh
 go install github.com/tristanmatthias/slk@latest
 ```
 
-`slk update` installs a newer release over the one you have.
+slk tells you when a newer release is out; `slk update` installs it over the one
+you have (checksum-verified). Set `SLK_NO_UPDATE_CHECK=1` to turn the check off.
 
 ## Set up
 
