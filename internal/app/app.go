@@ -168,6 +168,12 @@ func (m *Model) handle(msg tea.Msg) tea.Cmd {
 	if ui.Answer(msg) {
 		return nil
 	}
+	switch msg.(type) {
+	case tea.KeyPressMsg, tea.MouseClickMsg, tea.MouseWheelMsg, tea.FocusMsg: // you're here: show as active
+		if c := m.store.Active(); c != nil {
+			return tea.Batch(c, m.handle(msg))
+		}
+	}
 	sc, ok := m.store.Update(msg)
 	if ok {
 		return sc
@@ -565,7 +571,7 @@ var brand = ui.S(" ◆ slk ", ui.FgS(ui.Bg).Background(ui.Magenta).Bold(true))
 func (m *Model) header() string {
 	var who, status ui.Line // who you are goes first when there's no room; what's going on stays
 	if me := m.store.Me.Data; me.Team != "" {
-		who = ui.L(ui.S(m.store.UserName(me.UserID), ui.FgS(ui.Blue)), ui.S(" · "+me.Team, ui.Dim), ui.Gap(1))
+		who = ui.L(chat.Dot(m.store, me.UserID), ui.S(m.store.UserName(me.UserID), ui.FgS(ui.Blue)), ui.S(" · "+me.Team, ui.Dim), ui.Gap(1))
 	}
 	if p := m.pausedLabel(); p != "" {
 		status = append(status, ui.S(p, ui.FgS(ui.Yellow)), ui.Gap(2))

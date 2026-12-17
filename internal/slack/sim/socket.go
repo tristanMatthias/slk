@@ -107,3 +107,45 @@ func (w *World) emitMessage(m slack.Message) {
 	e["type"], e["channel"] = "message", m.Channel
 	w.emit(e)
 }
+
+// The real-time connection Slack's own apps hold, which is what shows
+// someone as active: rtm.connect hands one out.
+
+type rtm struct {
+	once   sync.Once
+	server *httptest.Server
+	mu     sync.Mutex
+	n      int
+}
+
+func (w *World) rtmURL() string {
+	r := &w.rtm
+	r.once.Do(func() {
+		r.server = httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, req *http.Request) {
+			c, err := websocket.Accept(rw, req, &websocket.AcceptOptions{InsecureSkipVerify: true}) // it comes from app.slack.com, as Slack's own apps do
+			if err != nil {
+				return
+			}
+			defer func() { _ = c.CloseNow() }()
+			r.mu.Lock()
+			r.n++
+			r.mu.Unlock()
+			defer func() { r.mu.Lock(); r.n--; r.mu.Unlock() }()
+			_ = c.Write(req.Context(), websocket.MessageText, []byte(`{"type":"hello"}`))
+			for {
+				if _, _, err := c.Read(req.Context()); err != nil {
+					return
+				}
+			}
+		}))
+	})
+	return "ws" + strings.TrimPrefix(r.server.URL, "http")
+}
+
+// Online is how many real-time connections you hold: you're active while
+// it's more than none.
+func (w *World) Online() int {
+	w.rtm.mu.Lock()
+	defer w.rtm.mu.Unlock()
+	return w.rtm.n
+}

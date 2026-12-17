@@ -56,6 +56,7 @@ func (s *Store) startLive() tea.Cmd {
 
 func (s *Store) liveTick() tea.Cmd {
 	s.live.n++
+	s.idle()
 	cmds := []tea.Cmd{tea.Tick(liveEvery, func(time.Time) tea.Msg { return liveTick{} })}
 	if s.live.n%feedEvery == 0 { // the socket doesn't say when Activity's read state changes
 		cmds = append(cmds, s.loadFeed())

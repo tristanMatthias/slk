@@ -85,6 +85,7 @@ type Store struct {
 	viewUndo     []viewStep
 	presence     map[string]*presence
 	strange      strangers
+	on           online
 	presenceBusy bool
 	presenceNext time.Time
 	viewRedo     []viewStep
@@ -155,6 +156,8 @@ func (s *Store) Update(msg tea.Msg) (cmd tea.Cmd, mine bool) {
 		return s.gotPresence(m), true
 	case strangersMsg:
 		return s.gotStrangers(m), true
+	case onlineDone:
+		return s.onlineDone(m), true
 	case doMsg:
 		return m.do(), true
 	case liveTick:
@@ -177,7 +180,7 @@ func (s *Store) Update(msg tea.Msg) (cmd tea.Cmd, mine bool) {
 // Start loads what every page needs, and starts the live feed and saving.
 func (s *Store) Start() tea.Cmd {
 	return tea.Batch(s.Me.Use(), s.Users.Use(), s.Convs.Use(), s.Activity.Use(), s.Reacted.Use(),
-		s.startLive(), s.startSocket(), s.loadFeed(), s.waitAsync(), s.refillBlank(), tea.Tick(saveEvery, func(time.Time) tea.Msg { return saveTick{} }))
+		s.startLive(), s.startSocket(), s.loadFeed(), s.waitAsync(), s.refillBlank(), s.Active(), tea.Tick(saveEvery, func(time.Time) tea.Msg { return saveTick{} }))
 }
 
 func changed() tea.Cmd { return ui.Emit(ChangedMsg{}) }

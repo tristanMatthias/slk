@@ -81,7 +81,13 @@ any screen to see all its keys.
   local time if it's not yours), `ctrl+k`, and the @ popup. `p` on a message
   (or on a DM in the sidebar) opens their card: name, title, status, presence,
   local time, and a DM with them. Slack only tells apps one person at a time,
-  so slk checks the people on screen every couple of minutes.
+  so slk checks the people on screen every couple of minutes. People from
+  other organizations in shared channels are looked up by name too.
+- **You show as active** while you use slk, as with Slack's own apps, and go
+  away after 10 minutes without a key; the header's dot is yours. Slack counts
+  only clients holding a real-time connection, which needs the session
+  `slk session` connects (an app's own token isn't allowed one). Without it,
+  you show as away unless Slack is open somewhere else.
 - **Threads** (`enter`/`l` on a message): the whole thread with a reply box.
   `b` also sends the reply to the channel.
 - **Activity** (`A`): mentions, replies in your threads, and DMs, one message

@@ -57,7 +57,8 @@ func (s *Store) reconnect() tea.Cmd {
 				return ui.Toast("Slack's Activity read state stopped working (signed out?): run slk session")
 			}
 			s.Slack.UseSession(sess)
-			return s.loadFeed()
+			s.on.failed = time.Time{} // signed in again: show as active again too
+			return tea.Batch(s.loadFeed(), s.goOnline())
 		})
 	}
 }

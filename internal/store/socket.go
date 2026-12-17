@@ -33,6 +33,7 @@ func (s *Store) startSocket() tea.Cmd {
 
 // Close stops the socket.
 func (s *Store) Close() {
+	s.offline()
 	if s.stopSocket != nil {
 		s.stopSocket()
 	}

@@ -45,6 +45,7 @@ type World struct {
 	clock     time.Time
 	seq       int
 	sock      sockets
+	rtm       rtm
 }
 
 // New is the workspace as it starts.
@@ -382,6 +383,8 @@ func (w *World) answer(method string, q url.Values) (any, string) {
 		return nil, ""
 	case "apps.connections.open":
 		return obj{"url": w.socketURL()}, ""
+	case "rtm.connect":
+		return obj{"url": w.rtmURL()}, ""
 	case "chat.postMessage":
 		ch := q.Get("channel")
 		if _, ok := w.conv(ch); !ok {

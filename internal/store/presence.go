@@ -41,6 +41,9 @@ func (s *Store) Presence(id string) (active, known bool) {
 	if u := s.User(id); u.Bot || u.Deleted || id == "USLACKBOT" {
 		return false, false
 	}
+	if id == s.Me.Data.UserID && s.Online() { // slk's holding you active
+		return true, true
+	}
 	if s.presence == nil {
 		s.presence = map[string]*presence{}
 	}
