@@ -572,7 +572,7 @@ func (c *Client) React(channel, ts, name string, on bool) error {
 	if on {
 		method = "reactions.add"
 	}
-	err := c.call(method, vals("channel", channel, "timestamp", ts, "name", name), nil)
+	err := c.call(method, vals("channel", channel, "timestamp", ts, "name", SlackEmoji(name)), nil)
 	var e *Error
 	if errors.As(err, &e) && (e.Code == "already_reacted" || e.Code == "no_reaction") {
 		err = nil // it's how it was asked to be

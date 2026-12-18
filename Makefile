@@ -1,4 +1,4 @@
-.PHONY: build test fuzz cover lint vuln fmt tidy check demo icon
+.PHONY: build test fuzz cover lint vuln fmt tidy check demo icon emoji
 
 build:
 	go build -trimpath -o slk .
@@ -35,3 +35,7 @@ demo:
 # Redraw the app icon (assets/icon.*, internal/notify/icon.png).
 icon:
 	go run ./internal/tools/icon
+
+# Refresh Slack's emoji names (internal/slack/emoji.tsv).
+emoji:
+	go run ./internal/tools/emoji

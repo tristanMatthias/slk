@@ -1,8 +1,8 @@
 package slack
 
 import (
+	_ "embed"
 	"html"
-	"reflect"
 	"regexp"
 	"strings"
 	"sync"
@@ -245,7 +245,7 @@ func FromMarkdown(text string, look Lookup) string {
 				segs[j] = escape(s)
 				continue
 			}
-			segs[j] = writeLine(s, look)
+			segs[j] = slackEmojiText(writeLine(s, look))
 		}
 		parts[i] = strings.Join(segs, "`")
 	}
@@ -301,47 +301,84 @@ func escape(s string) string {
 
 // ---- emoji ----
 
+// emojiTSV is Slack's own emoji list (see internal/tools/emoji). Slack
+// shows a :name: it doesn't know as text, so slk offers and sends only these.
+//
+//go:embed emoji.tsv
+var emojiTSV string
+
 var (
 	emojiOnce sync.Once
-	emojis    definition.Emojis
+	emojiBy   map[string]string // every Slack name → the emoji
+	emojiName map[string]string // the emoji → Slack's own name for it
+	emojiList []string          // Slack's own names, in its picker's order
+	aliases   []string          // its other names
+	github    definition.Emojis // GitHub's names, which people write too
 	emojiRE   = regexp.MustCompile(`:([a-z0-9_+\-']+):`)
 )
 
-// slackNames are Slack's names for emoji GitHub calls something else.
-var slackNames = map[string]string{
-	"thumbsup": "+1", "thumbsdown": "-1", "simple_smile": "slightly_smiling_face", "white_frowning_face": "frowning_face",
-	"slightly_smiling_face": "slightly_smiling_face", "party_parrot": "tada", "heavy_check_mark": "heavy_check_mark",
-	"face_with_rolling_eyes": "roll_eyes", "hugging_face": "hugs", "upside_down_face": "upside_down_face",
-	"face_palm": "facepalm", "thinking_face": "thinking", "the_horns": "metal", "sign_of_the_horns": "metal",
-	"sweat_smile": "sweat_smile", "slightly_frowning_face": "slightly_frowning_face", "raised_hands": "raised_hands",
-	"robot_face": "robot", "male-technologist": "man_technologist", "female-technologist": "woman_technologist",
-	"grinning_face_with_star_eyes": "star_struck", "zany_face": "zany_face", "shushing_face": "shushing_face",
-	"exploding_head": "exploding_head", "pray": "pray", "heart_eyes": "heart_eyes", "ok": "ok", "eyes": "eyes",
-	"white_check_mark": "white_check_mark", "x": "x", "warning": "warning", "rocket": "rocket", "fire": "fire",
-	"joy": "joy", "100": "100", "clap": "clap", "muscle": "muscle", "wave": "wave", "tada": "tada",
-	"smile": "smile", "laughing": "laughing", "grin": "grin", "rolling_on_the_floor_laughing": "rofl",
-	"man-shrugging": "man_shrugging", "woman-shrugging": "woman_shrugging", "shrug": "shrug",
-	"man-facepalming": "man_facepalming", "woman-facepalming": "woman_facepalming",
-	"large_green_circle": "green_circle", "large_yellow_circle": "yellow_circle", "large_red_circle": "red_circle",
-	"large_orange_circle": "orange_circle", "large_purple_circle": "purple_circle",
-	"heavy_plus_sign": "heavy_plus_sign", "speech_balloon": "speech_balloon", "memo": "memo",
+func loadEmoji() {
+	emojiOnce.Do(func() {
+		emojiBy, emojiName = map[string]string{}, map[string]string{}
+		for _, l := range strings.Split(emojiTSV, "\n") {
+			names, e, ok := strings.Cut(l, "\t")
+			if !ok || strings.HasPrefix(l, "#") {
+				continue
+			}
+			for i, n := range strings.Split(names, ",") {
+				emojiBy[n] = e
+				if i == 0 {
+					emojiName[e] = n
+					emojiList = append(emojiList, n)
+				} else {
+					aliases = append(aliases, n)
+				}
+			}
+		}
+		github = definition.Github()
+	})
 }
 
-// Emoji is the emoji Slack's name is for, or "" for one it isn't (a
+// Emoji is the emoji a name is for, or "" for one that isn't (a
 // workspace's own).
 func Emoji(name string) string {
-	emojiOnce.Do(func() { emojis = definition.Github() })
-	name, _, _ = strings.Cut(name, "::")
-	if n, ok := slackNames[name]; ok {
-		name = n
+	loadEmoji()
+	name, _, _ = strings.Cut(name, "::") // and a skin tone
+	if e, ok := emojiBy[name]; ok {
+		return e
 	}
-	if e, ok := emojis.Get(name); ok && e.IsUnicode() {
-		return string(e.Unicode)
-	}
-	if e, ok := emojis.Get(strings.ReplaceAll(name, "-", "_")); ok && e.IsUnicode() {
-		return string(e.Unicode)
+	for _, n := range []string{name, strings.ReplaceAll(name, "-", "_")} {
+		if e, ok := github.Get(n); ok && e.IsUnicode() {
+			return string(e.Unicode)
+		}
 	}
 	return ""
+}
+
+// SlackEmoji is Slack's name for the emoji name is for: GitHub's
+// :vomiting_face: is Slack's :face_vomiting:. A name Slack knows, or one it
+// can't be, is as it was.
+func SlackEmoji(name string) string {
+	loadEmoji()
+	base, skin, _ := strings.Cut(name, "::")
+	if _, ok := emojiBy[base]; ok {
+		return name
+	}
+	if n, ok := emojiName[Emoji(base)]; ok {
+		if skin != "" {
+			return n + "::" + skin
+		}
+		return n
+	}
+	return name
+}
+
+// slackEmojiText is text with each :name: as Slack calls it.
+func slackEmojiText(s string) string {
+	if !strings.Contains(s, ":") {
+		return s
+	}
+	return emojiRE.ReplaceAllStringFunc(s, func(m string) string { return ":" + SlackEmoji(m[1:len(m)-1]) + ":" })
 }
 
 // EmojiText puts emoji in place of :names: in text.
@@ -358,54 +395,31 @@ func EmojiText(s string) string {
 	})
 }
 
-// EmojiNames is every emoji name that starts with prefix, for completing
-// one as it's typed, the most common first.
+// EmojiNames is Slack's names that start with prefix, for completing one as
+// it's typed: the most common first, then in Slack's order.
 func EmojiNames(prefix string, limit int) []string {
+	loadEmoji()
 	var out []string
 	seen := map[string]bool{}
 	add := func(n string) {
-		if !seen[n] && strings.HasPrefix(n, prefix) && Emoji(n) != "" && len(out) < limit {
+		if !seen[n] && strings.HasPrefix(n, prefix) && len(out) < limit {
 			seen[n] = true
+			seen[emojiName[emojiBy[n]]] = true // one name each
 			out = append(out, n)
 		}
 	}
-	for _, n := range Common {
-		add(n)
-	}
-	emojiOnce.Do(func() { emojis = definition.Github() })
-	for _, n := range githubNames() {
-		add(n)
+	for _, list := range [][]string{Common, emojiList, aliases} {
+		for _, n := range list {
+			if _, ok := emojiBy[n]; ok {
+				add(n)
+			}
+		}
 	}
 	return out
 }
 
 // Common are the reactions offered first.
 var Common = []string{"+1", "white_check_mark", "eyes", "heart", "joy", "tada", "pray", "raised_hands", "fire", "100", "thinking_face", "rocket", "clap", "muscle", "wave", "-1", "x", "warning", "laughing", "slightly_smiling_face"}
-
-var namesOnce sync.Once
-var allNames []string
-
-func githubNames() []string {
-	namesOnce.Do(func() {
-		// the collection keeps its list to itself: read it all the same
-		v := reflect.ValueOf(definition.Github())
-		for v.Kind() == reflect.Pointer || v.Kind() == reflect.Interface {
-			v = v.Elem()
-		}
-		list := v.FieldByName("list")
-		if !list.IsValid() {
-			allNames = Common
-			return
-		}
-		for i := range list.Len() {
-			names := list.Index(i).FieldByName("ShortNames")
-			for j := range names.Len() {
-				allNames = append(allNames, names.Index(j).String())
-			}
-		}
-	})
-	return allNames
-}
 
 // Editable is a message's mrkdwn as you'd write it: mentions as @handle and
 // #channel, links as [text](url), **bold** and ~~strike~~. Sending it back
