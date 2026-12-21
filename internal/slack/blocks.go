@@ -24,18 +24,31 @@ type block struct {
 	Title    *textObj          `json:"title"`
 }
 
-// blocksText is what blocks say, as mrkdwn. Rich text (what people type) is
-// left out when the message has text of its own: it says the same thing.
-func blocksText(raw []json.RawMessage, hasText bool) string {
+// blocksText is what blocks say, as mrkdwn, or "" when that's just text:
+// a message's rich text (what people type) says what its text does, so the
+// text stands in for it, and blocks around it (an app's "Sent using …")
+// are added. text is the message's own, "" for an attachment's.
+func blocksText(raw []json.RawMessage, text string) string {
+	hasText := strings.TrimSpace(text) != ""
 	var parts []string
+	other, used := false, false
 	for _, r := range raw {
 		var b block
 		if json.Unmarshal(r, &b) != nil {
 			continue
 		}
-		if s := b.mrkdwn(hasText); s != "" {
-			parts = append(parts, s)
+		if b.Type == "rich_text" && hasText {
+			if !used {
+				parts, used = append(parts, text), true
+			}
+			continue
 		}
+		if s := b.mrkdwn(hasText); s != "" {
+			parts, other = append(parts, s), true
+		}
+	}
+	if !other && hasText {
+		return "" // nothing but what the text says
 	}
 	return strings.Join(parts, "\n")
 }

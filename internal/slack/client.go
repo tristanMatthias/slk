@@ -349,14 +349,14 @@ func (w wireMessage) message(channel string) Message {
 		m.Username = w.BotProfile.Name
 	}
 	// what Slack shows for an app's message is its blocks, not its text
-	if b := blocksText(w.Blocks, strings.TrimSpace(w.Text) != ""); b != "" {
+	if b := blocksText(w.Blocks, w.Text); b != "" {
 		m.Text = b
 	}
 	if len(m.Attachments) > 0 {
 		m.Attachments = slices.Clone(m.Attachments)
 		for i := range m.Attachments {
 			a := &m.Attachments[i]
-			if b := blocksText(a.Blocks, false); b != "" && a.Text == "" {
+			if b := blocksText(a.Blocks, ""); b != "" && a.Text == "" {
 				a.Text = b
 			}
 			a.Blocks = nil

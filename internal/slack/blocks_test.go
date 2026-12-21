@@ -76,3 +76,13 @@ func TestPlainDropsFormatting(t *testing.T) {
 		t.Fatalf("got %q want %q", got, want)
 	}
 }
+
+func TestAMessageSentThroughAnAppKeepsWhatItSays(t *testing.T) {
+	var w wireMessage
+	_ = json.Unmarshal([]byte(`{"ts":"1.1","user":"U1","text":"here's the plan\n• one","blocks":[
+		{"type":"rich_text","elements":[{"type":"rich_text_section","elements":[{"type":"text","text":"here's the plan"}]}]},
+		{"type":"context","elements":[{"type":"mrkdwn","text":"*Sent using* Claude"}]}]}`), &w)
+	if m, want := w.message("C1"), "here's the plan\n• one\n*Sent using* Claude"; m.Text != want {
+		t.Fatalf("got %q want %q", m.Text, want)
+	}
+}

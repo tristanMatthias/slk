@@ -42,7 +42,7 @@ type snapshot struct {
 	Strangers []slack.User `json:"strangers,omitempty"`
 }
 
-const snapshotVersion = 1
+const snapshotVersion = 2 // 2: app messages read from their blocks
 
 func cachePath() string { return state.Path("cache.json") }
 
