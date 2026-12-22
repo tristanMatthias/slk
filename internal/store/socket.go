@@ -7,6 +7,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/tristanmatthias/slk/internal/slack"
+	"github.com/tristanmatthias/slk/internal/state"
 	"github.com/tristanmatthias/slk/internal/ui"
 )
 
@@ -27,7 +28,11 @@ func (s *Store) startSocket() tea.Cmd {
 	s.events = make(chan slack.Event, 256)
 	ctx, stop := context.WithCancel(context.Background())
 	s.stopSocket = stop
-	go s.Slack.ListenShared(ctx, s.AppToken, slack.ConfigDir(), s.events) // one for all your slk windows
+	dir := slack.ConfigDir()
+	if s.Demo { // the demo's own: it mustn't feed your real slk its pretend events, or take yours
+		dir = state.Path("live")
+	}
+	go s.Slack.ListenShared(ctx, s.AppToken, dir, s.events) // one for all your slk windows
 	return s.nextEvent()
 }
 
@@ -128,6 +133,7 @@ func (s *Store) arrive(m slack.Message, channelType string) tea.Cmd {
 	if it, ok := s.forYou(slack.Found{Message: m, Kind: c.Kind}); ok {
 		it.Link = s.Link(m)
 		s.addActivity(it)
+		s.keepLive(it)
 		if s.Away || m.Channel != s.live.channel || m.IsReply() && m.ThreadTS != s.live.thread {
 			cmds = append(cmds, ui.Emit(NewMsg{it}))
 		}
@@ -172,6 +178,7 @@ func (s *Store) deleted(channel, ts string) {
 		t.Version++
 	}
 	s.Activity.Data = slices.DeleteFunc(slices.Clone(s.Activity.Data), func(it Item) bool { return gone(it.Message) })
+	s.forget(channel + "/" + ts)
 }
 
 // reacted puts someone's reaction on a message, or takes it off.

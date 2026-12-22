@@ -40,7 +40,10 @@ type World struct {
 	// Outsiders are people from other organizations: in shared channels,
 	// known to users.info but not in users.list.
 	Outsiders []slack.User
-	Groups    []Group  // user groups, like @on-call
+	Groups    []Group // user groups, like @on-call
+	// Unindexed is messages search can\'t find yet, by TS: Slack\'s search
+	// takes a while to catch up.
+	Unindexed map[string]bool
 	Calls     []string // every method called, in order
 	Fail      map[string]string
 	clock     time.Time
@@ -450,7 +453,7 @@ func (w *World) search(q url.Values) obj {
 	total := 0
 	for _, m := range all {
 		c, _ := w.conv(m.Channel)
-		if !w.matches(m, c, terms) {
+		if !w.matches(m, c, terms) || w.Unindexed[m.TS] {
 			continue
 		}
 		total++

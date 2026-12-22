@@ -23,6 +23,7 @@ type groups struct {
 	names map[string]string // every group's handle, by ID
 	at    time.Time         // looked up
 	feed  map[string]Item   // mentions from Slack's Activity inbox, by key
+	live  map[string]Item   // what's arrived live lately, until search has it
 	trie  map[string]bool   // asked for already this run
 }
 
@@ -152,14 +153,48 @@ func (s *Store) sortActivity() {
 	s.Activity.Data, s.Activity.base = all, all
 }
 
-// fromFeed is the mentions kept from Slack's Activity inbox, for a load of
-// your activity to keep them.
+// keepLive is something that's arrived for you live: Slack's search takes a
+// while to find a message, so a load of your activity in the meantime keeps
+// it rather than dropping it.
+func (s *Store) keepLive(it Item) {
+	s.groups.mu.Lock()
+	defer s.groups.mu.Unlock()
+	if s.groups.live == nil {
+		s.groups.live = map[string]Item{}
+	}
+	s.groups.live[it.Key()] = it
+	for k, x := range s.groups.live {
+		if time.Since(x.Time()) > liveKeep {
+			delete(s.groups.live, k)
+		}
+	}
+}
+
+// forget is a message that's gone, so a load doesn't bring it back.
+func (s *Store) forget(key string) {
+	s.groups.mu.Lock()
+	defer s.groups.mu.Unlock()
+	delete(s.groups.live, key)
+	delete(s.groups.feed, key)
+}
+
+// liveKeep is how long what arrived live is kept through loads: longer than
+// search takes to find it.
+const liveKeep = time.Hour
+
+// fromFeed is what a load of your activity keeps that its searches may not
+// find: the mentions from Slack's Activity inbox, and what arrived live.
 func (s *Store) fromFeed() []Item {
 	s.groups.mu.Lock()
 	defer s.groups.mu.Unlock()
-	out := make([]Item, 0, len(s.groups.feed))
+	out := make([]Item, 0, len(s.groups.feed)+len(s.groups.live))
 	for _, it := range s.groups.feed {
 		out = append(out, it)
+	}
+	for _, it := range s.groups.live {
+		if time.Since(it.Time()) < liveKeep {
+			out = append(out, it)
+		}
 	}
 	return out
 }

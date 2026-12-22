@@ -152,6 +152,7 @@ func (s *Store) arrived(found []slack.Found, first bool) tea.Cmd {
 		}
 		if it, ok := s.forYou(f); ok {
 			s.addActivity(it)
+			s.keepLive(it)
 			if s.Away || m.Channel != s.live.channel || m.IsReply() && m.ThreadTS != s.live.thread {
 				cmds = append(cmds, ui.Emit(NewMsg{it}))
 			}

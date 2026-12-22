@@ -81,3 +81,28 @@ func TestGroupsAreNamed(t *testing.T) {
 		t.Error("and in a message")
 	}
 }
+
+func TestWhatArrivedLiveSurvivesAReloadBeforeSearchHasIt(t *testing.T) {
+	s, w := world(t)
+	m := w.Say(sim.Mira, sim.Engineering, "", "<@"+sim.Me+"> got a sec?")
+	w.Unindexed = map[string]bool{m.TS: true} // search hasn't caught up
+	s.event(slack.Event{Type: "message", ChannelType: "channel", Message: m})
+	all, err := s.fetchActivity() // the reload every minute and a half
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for _, it := range all {
+		found = found || it.TS == m.TS
+	}
+	if !found {
+		t.Fatal("a reload shouldn't drop what's just arrived")
+	}
+	s.deleted(sim.Engineering, m.TS) // and one that's deleted doesn't come back
+	all, _ = s.fetchActivity()
+	for _, it := range all {
+		if it.TS == m.TS {
+			t.Fatal("deleted, it should stay gone")
+		}
+	}
+}
