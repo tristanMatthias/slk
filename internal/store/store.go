@@ -71,7 +71,8 @@ type Store struct {
 	opened  []string // conversations opened, most recent last: what the cache keeps
 	dirty   bool
 
-	feed feed // Slack's Activity inbox, with the browser session
+	feed   feed   // Slack's Activity inbox, with the browser session
+	groups groups // the user groups you're in, and their mentions
 
 	images   bool           // the terminal shows images (kitty.Supported)
 	pics     map[string]Pic // by file
@@ -158,6 +159,8 @@ func (s *Store) Update(msg tea.Msg) (cmd tea.Cmd, mine bool) {
 		return s.gotStrangers(m), true
 	case onlineDone:
 		return s.onlineDone(m), true
+	case groupsMsg:
+		return s.gotGroups(m), true
 	case doMsg:
 		return m.do(), true
 	case liveTick:
@@ -180,7 +183,7 @@ func (s *Store) Update(msg tea.Msg) (cmd tea.Cmd, mine bool) {
 // Start loads what every page needs, and starts the live feed and saving.
 func (s *Store) Start() tea.Cmd {
 	return tea.Batch(s.Me.Use(), s.Users.Use(), s.Convs.Use(), s.Activity.Use(), s.Reacted.Use(),
-		s.startLive(), s.startSocket(), s.loadFeed(), s.waitAsync(), s.refillBlank(), s.Active(), tea.Tick(saveEvery, func(time.Time) tea.Msg { return saveTick{} }))
+		s.startLive(), s.startSocket(), s.loadFeed(), s.waitAsync(), s.refillBlank(), s.Active(), s.lookGroups(), tea.Tick(saveEvery, func(time.Time) tea.Msg { return saveTick{} }))
 }
 
 func changed() tea.Cmd { return ui.Emit(ChangedMsg{}) }
@@ -255,6 +258,11 @@ func (s *Store) Author(m slack.Message) string {
 	if m.User != "" {
 		if n := s.UserName(m.User); n != "" {
 			return n
+		}
+	}
+	if m.Username == "" && m.BotID != "" {
+		if u, ok := s.stranger(m.BotID); ok { // an app that didn't say its name
+			return u.Label()
 		}
 	}
 	return cmp.Or(m.Username, m.User, m.BotID, "someone")
@@ -332,7 +340,8 @@ func (s *Store) Mine(m slack.Message) bool { return m.User != "" && m.User == s.
 func (s *Store) MentionsMe(m slack.Message) bool {
 	me := s.Me.Data.UserID
 	return me != "" && strings.Contains(m.Text, "<@"+me) ||
-		strings.Contains(m.Text, "<!here") || strings.Contains(m.Text, "<!channel") || strings.Contains(m.Text, "<!everyone")
+		strings.Contains(m.Text, "<!here") || strings.Contains(m.Text, "<!channel") || strings.Contains(m.Text, "<!everyone") ||
+		s.mentionsGroup(m)
 }
 
 // People is everyone in the workspace who's still here, for picking one.

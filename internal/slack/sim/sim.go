@@ -40,6 +40,7 @@ type World struct {
 	// Outsiders are people from other organizations: in shared channels,
 	// known to users.info but not in users.list.
 	Outsiders []slack.User
+	Groups    []Group  // user groups, like @on-call
 	Calls     []string // every method called, in order
 	Fail      map[string]string
 	clock     time.Time
@@ -227,7 +228,7 @@ func (w *World) top(ch string) []slack.Message {
 }
 
 func (w *World) answer(method string, q url.Values) (any, string) {
-	if strings.HasPrefix(method, "activity.") {
+	if strings.HasPrefix(method, "activity.") || method == "usergroups.list" {
 		return w.answerFeed(method, q)
 	}
 	if strings.HasPrefix(method, "files.") {
@@ -303,7 +304,11 @@ func (w *World) answer(method string, q url.Values) (any, string) {
 		more := false
 		for i := len(top) - 1; i >= 0; i-- {
 			m := top[i]
-			if latest != "" && slack.CmpTS(m.TS, latest) >= 0 || oldest != "" && slack.CmpTS(m.TS, oldest) <= 0 {
+			edge := 0 // inclusive: latest and oldest themselves count
+			if q.Get("inclusive") == "true" {
+				edge = 1
+			}
+			if latest != "" && slack.CmpTS(m.TS, latest) >= edge || oldest != "" && slack.CmpTS(m.TS, oldest) <= -edge {
 				continue
 			}
 			if len(out) == limit {

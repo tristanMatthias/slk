@@ -139,6 +139,9 @@ func (s *Store) fetchActivity() ([]Item, error) {
 		tw.Wait()
 	}()
 	wg.Wait()
+	for _, it := range s.fromFeed() { // what Slack's Activity inbox had that search didn't
+		add(it)
+	}
 	if len(items) == 0 && first != nil {
 		return nil, first
 	}

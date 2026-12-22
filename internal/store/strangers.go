@@ -29,7 +29,7 @@ func (s *Store) stranger(id string) (slack.User, bool) {
 	if u, ok := s.strange.known[id]; ok {
 		return u, true
 	}
-	if (strings.HasPrefix(id, "U") || strings.HasPrefix(id, "W")) && !s.strange.tried[id] {
+	if (strings.HasPrefix(id, "U") || strings.HasPrefix(id, "W") || strings.HasPrefix(id, "B")) && !s.strange.tried[id] {
 		if s.strange.want == nil {
 			s.strange.want = map[string]bool{}
 		}
@@ -65,6 +65,12 @@ func (s *Store) lookStrangers() tea.Cmd {
 	return func() tea.Msg {
 		var msg strangersMsg
 		for _, id := range ids {
+			if strings.HasPrefix(id, "B") { // an app
+				if n, err := s.Slack.BotName(id); err == nil && n != "" {
+					msg.got = append(msg.got, slack.User{ID: id, Name: n, RealName: n, Bot: true})
+				}
+				continue
+			}
 			if u, err := s.Slack.UserInfo(id); err == nil && u.ID != "" {
 				msg.got = append(msg.got, u)
 			}

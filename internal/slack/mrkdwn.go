@@ -1,6 +1,7 @@
 package slack
 
 import (
+	"cmp"
 	_ "embed"
 	"html"
 	"regexp"
@@ -19,6 +20,22 @@ import (
 type Names interface {
 	UserName(id string) string
 	ChannelName(id string) string
+}
+
+// groupName is a user group's @handle, if names knows it.
+func groupName(names Names, id string) string {
+	if g, ok := names.(interface{ GroupName(string) string }); ok && id != "" {
+		if h := g.GroupName(id); h != "" {
+			return "@" + h
+		}
+	}
+	return ""
+}
+
+// subteam is the group ID in a <!subteam^S123> mention.
+func subteam(target string) string {
+	id, _, _ := strings.Cut(strings.TrimPrefix(target, "!subteam^"), "^")
+	return id
 }
 
 var (
@@ -133,6 +150,8 @@ func entity(e string, names Names, me string) string {
 		if names != nil {
 			if n := names.UserName(id); n != "" {
 				name = n
+			} else if g := groupName(names, id); g != "" { // a group, written as a person
+				return "**" + g + "**"
 			}
 		}
 		if name == "" {
@@ -153,7 +172,7 @@ func entity(e string, names Names, me string) string {
 		return "**#" + name + "**"
 	case strings.HasPrefix(target, "!subteam^"):
 		if label == "" {
-			label = "@team"
+			label = cmp.Or(groupName(names, subteam(target)), "@team")
 		}
 		return "**" + label + "**"
 	case strings.HasPrefix(target, "!date^"):
@@ -190,6 +209,9 @@ func Plain(text string, names Names, me string) string {
 				if n := names.UserName(target[1:]); n != "" {
 					return "@" + n
 				}
+				if g := groupName(names, target[1:]); g != "" {
+					return g
+				}
 			}
 			return "@" + firstOf(label, target[1:])
 		case strings.HasPrefix(target, "#"):
@@ -200,6 +222,9 @@ func Plain(text string, names Names, me string) string {
 		case strings.HasPrefix(target, "!subteam^"), strings.HasPrefix(target, "!date^"), target == "!here", target == "!channel", target == "!everyone":
 			if label != "" {
 				return label
+			}
+			if g := groupName(names, subteam(target)); strings.HasPrefix(target, "!subteam^") && g != "" {
+				return g
 			}
 			return "@" + strings.TrimPrefix(strings.SplitN(target, "^", 2)[0], "!")
 		case strings.HasPrefix(target, "!"):

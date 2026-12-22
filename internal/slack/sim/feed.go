@@ -40,6 +40,11 @@ func (w *World) feed() []feedEntry {
 				}
 				out = append(out, feedEntry{key: key, typ: "at_user", channel: c.ID, ts: m.TS, thread: m.ThreadTS})
 			}
+			for _, g := range w.Groups {
+				if m.User != Me && slices.Contains(g.Users, Me) && strings.Contains(m.Text, "<!subteam^"+g.ID) {
+					out = append(out, feedEntry{key: "at_user_group-" + c.ID + "-" + m.TS, typ: "at_user_group", channel: c.ID, ts: m.TS, thread: m.ThreadTS})
+				}
+			}
 			if m.ThreadTS == "" {
 				continue
 			}
@@ -58,8 +63,20 @@ func (w *World) feed() []feedEntry {
 	return out
 }
 
+// Group is a user group: @on-call and the like.
+type Group struct {
+	ID, Handle string
+	Users      []string
+}
+
 func (w *World) answerFeed(method string, q url.Values) (any, string) {
 	switch method {
+	case "usergroups.list":
+		var gs []any
+		for _, g := range w.Groups {
+			gs = append(gs, map[string]any{"id": g.ID, "handle": g.Handle, "users": g.Users})
+		}
+		return map[string]any{"usergroups": gs}, ""
 	case "activity.feed":
 		var items []obj
 		for _, e := range w.feed() {

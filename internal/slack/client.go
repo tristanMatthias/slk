@@ -235,6 +235,17 @@ func (c *Client) UserInfo(id string) (User, error) {
 	return r.User.user(), err
 }
 
+// BotName is an app's name, for a message that doesn't say who sent it.
+func (c *Client) BotName(id string) (string, error) {
+	var r struct {
+		Bot struct {
+			Name string `json:"name"`
+		} `json:"bot"`
+	}
+	err := c.call("bots.info", vals("bot", id), &r)
+	return r.Bot.Name, err
+}
+
 type wireConv struct {
 	ID         string `json:"id"`
 	Name       string `json:"name"`

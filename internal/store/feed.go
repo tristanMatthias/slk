@@ -131,7 +131,7 @@ func (s *Store) fed(msg feedMsg) tea.Cmd {
 		s.todoDirty = false
 		s.saveTodo()
 	}
-	return changed()
+	return tea.Batch(changed(), s.feedMentions(msg.items))
 }
 
 // feedFor is the Activity item a message belongs to, if Slack has one.

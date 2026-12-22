@@ -90,8 +90,8 @@ any screen to see all its keys.
   you show as away unless Slack is open somewhere else.
 - **Threads** (`enter`/`l` on a message): the whole thread with a reply box.
   `b` also sends the reply to the channel.
-- **Activity** (`A`): mentions, replies in your threads, and DMs, one message
-  per row. `v` marks that one message viewed and it's off the list; `V` marks
+- **Activity** (`A`): mentions (of you, `@here`, and groups you're in, like
+  `@on-call`), replies in your threads, and DMs, one message per row. `v` marks that one message viewed and it's off the list; `V` marks
   everything listed viewed. `u` undoes, `ctrl+r` redoes (⌘z/⌘⇧z work too).
   `f`/`F` cycle what's shown: what's new, new mentions, threads or DMs, or
   **All**, which includes what you've viewed. A preview pane shows the

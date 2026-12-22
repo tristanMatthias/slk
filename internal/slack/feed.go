@@ -101,3 +101,35 @@ func (c *Client) ActivityMarkUnread(it FeedItem) error {
 	entries, _ := json.Marshal([]map[string]string{{"type": it.Type, "key": it.Key, "ts": it.FeedTS, "feed_ts": it.FeedTS}})
 	return c.sessionCall("activity.markUnread", url.Values{"entries": {string(entries)}}, nil)
 }
+
+// Group is a user group: @on-call and the like.
+type Group struct {
+	ID, Handle string
+	Users      []string
+}
+
+// Groups is the workspace's user groups and who's in them. It needs
+// usergroups:read, which slk's app doesn't ask for, so it falls back to the
+// browser session.
+func (c *Client) Groups() ([]Group, error) {
+	var r struct {
+		Usergroups []struct {
+			ID     string   `json:"id"`
+			Handle string   `json:"handle"`
+			Users  []string `json:"users"`
+		} `json:"usergroups"`
+	}
+	params := vals("include_users", "true")
+	err := c.call("usergroups.list", params, &r)
+	if err != nil && c.HasSession() {
+		err = c.sessionCall("usergroups.list", params, &r)
+	}
+	if err != nil {
+		return nil, err
+	}
+	out := make([]Group, 0, len(r.Usergroups))
+	for _, g := range r.Usergroups {
+		out = append(out, Group{g.ID, g.Handle, g.Users})
+	}
+	return out, nil
+}
