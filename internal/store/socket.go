@@ -132,11 +132,9 @@ func (s *Store) arrive(m slack.Message, channelType string) tea.Cmd {
 	}
 	if it, ok := s.forYou(slack.Found{Message: m, Kind: c.Kind}); ok {
 		it.Link = s.Link(m)
-		s.addActivity(it)
-		s.keepLive(it)
-		if s.Away || m.Channel != s.live.channel || m.IsReply() && m.ThreadTS != s.live.thread {
-			cmds = append(cmds, ui.Emit(NewMsg{it}))
-		}
+		cmds = append(cmds, s.tell(it))
+	} else {
+		cmds = append(cmds, s.hold(m))
 	}
 	s.dirty = true
 	return tea.Batch(cmds...)

@@ -35,6 +35,9 @@ type feed struct {
 	byConv   map[string]string         // channel → key, for DMs
 	marked   map[string]time.Time      // keys you've just marked
 	oldest   string                    // how far back what was read of it goes, if not all of it
+	asked    time.Time                 // when it was last looked at
+	again    bool                      // something's arrived since that look began: look again
+	ticking  bool                      // a look's waiting its turn
 
 	reconnected bool // the session's been taken again this run, after it stopped working
 }
@@ -77,7 +80,7 @@ func (s *Store) loadFeed() tea.Cmd {
 	if s.Slack == nil || !s.Slack.HasSession() || s.feed.loading {
 		return nil
 	}
-	s.feed.loading = true
+	s.feed.loading, s.feed.asked = true, time.Now()
 	return func() tea.Msg {
 		var all []slack.FeedItem
 		cursor := ""
@@ -97,6 +100,11 @@ func (s *Store) loadFeed() tea.Cmd {
 
 func (s *Store) fed(msg feedMsg) tea.Cmd {
 	s.feed.loading = false
+	var again tea.Cmd
+	if s.feed.again {
+		s.feed.again = false
+		again = s.askFeed()
+	}
 	if msg.err != nil && len(msg.items) == 0 {
 		if expired(msg.err) && !s.feed.reconnected {
 			s.feed.reconnected = true // once a run: the desktop app's session may be newer
@@ -141,7 +149,7 @@ func (s *Store) fed(msg feedMsg) tea.Cmd {
 		s.todoDirty = false
 		s.saveTodo()
 	}
-	return tea.Batch(changed(), s.feedMentions(msg.items))
+	return tea.Batch(changed(), s.claimed(), again, s.feedMentions(msg.items))
 }
 
 // feedFor is the Activity item a message belongs to, if Slack has one.

@@ -36,7 +36,8 @@ type live struct {
 	last            string // the newest message the workspace search has seen
 	n               int    // ticks
 	sweeping        bool
-	infos           bool // where you've read to is loading
+	infos           bool            // where you've read to is loading
+	held            map[string]held // arrivals the inbox may say are yours, by channel/ts
 	mineMu          sync.Mutex
 	mine            map[string]bool               // threads you've written in, by channel/ts
 	socket          bool                          // events are arriving over the socket
@@ -151,11 +152,9 @@ func (s *Store) arrived(found []slack.Found, first bool) tea.Cmd {
 			continue
 		}
 		if it, ok := s.forYou(f); ok {
-			s.addActivity(it)
-			s.keepLive(it)
-			if s.Away || m.Channel != s.live.channel || m.IsReply() && m.ThreadTS != s.live.thread {
-				cmds = append(cmds, ui.Emit(NewMsg{it}))
-			}
+			cmds = append(cmds, s.tell(it))
+		} else {
+			cmds = append(cmds, s.hold(m))
 		}
 	}
 	if len(found) > 0 {
@@ -262,7 +261,7 @@ func (s *Store) forYou(f slack.Found) (Item, bool) {
 	switch {
 	case s.MentionsMe(m):
 		it.Kind = KindMention
-	case m.IsReply() && s.inThread(m.Channel, m.ThreadTS):
+	case m.IsReply() && s.follows(m.Channel, m.ThreadTS):
 		it.Kind = KindReply
 	case c.IsDM() || f.Kind == slack.KindDM || f.Kind == slack.KindGroup:
 		it.Kind = KindDM

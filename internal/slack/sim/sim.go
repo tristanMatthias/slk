@@ -40,7 +40,8 @@ type World struct {
 	// Outsiders are people from other organizations: in shared channels,
 	// known to users.info but not in users.list.
 	Outsiders []slack.User
-	Groups    []Group // user groups, like @on-call
+	Groups    []Group         // user groups, like @on-call
+	Follows   map[string]bool // threads you've followed without writing in them, by channel/root
 	// Unindexed is messages search can\'t find yet, by TS: Slack\'s search
 	// takes a while to catch up.
 	Unindexed map[string]bool
@@ -105,7 +106,7 @@ func (w *World) Say(user, channel, thread, text string) slack.Message {
 // next is a new timestamp, after every other.
 func (w *World) next() string {
 	w.seq++
-	t := time.Now()
+	t := time.Now().Truncate(time.Microsecond) // as fine as a TS goes
 	if !t.After(w.clock) {
 		t = w.clock.Add(time.Millisecond)
 	}

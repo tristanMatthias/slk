@@ -171,6 +171,8 @@ func (s *Store) Update(msg tea.Msg) (cmd tea.Cmd, mine bool) {
 		return s.saveTick(), true
 	case feedMsg:
 		return s.fed(m), true
+	case askMsg:
+		return s.asked(), true
 	case asyncMsg:
 		cmd, _ := s.Update(m.msg)
 		return tea.Batch(cmd, s.waitAsync()), true

@@ -10,8 +10,9 @@ import (
 )
 
 // Slack's Activity inbox, worked out from the workspace the way Slack
-// does: a mention of you is an item, a thread you're in is an item (its
-// replies after yours), a DM is an item. FeedRead is which are read.
+// does: a mention of you is an item, a thread you follow is an item (its
+// replies after yours: you follow one you wrote in or under, were
+// mentioned in, or followed), a DM is an item. FeedRead is which are read.
 
 type feedEntry struct {
 	key, typ, channel, ts, thread string
@@ -45,14 +46,19 @@ func (w *World) feed() []feedEntry {
 					out = append(out, feedEntry{key: "at_user_group-" + c.ID + "-" + m.TS, typ: "at_user_group", channel: c.ID, ts: m.TS, thread: m.ThreadTS})
 				}
 			}
-			if m.ThreadTS == "" {
-				continue
+			root := m.ThreadTS
+			if root == "" {
+				root = m.TS
 			}
-			if m.User == Me {
-				mine[m.ThreadTS] = true
-				delete(latest, m.ThreadTS)
-			} else if mine[m.ThreadTS] && m.IsReply() {
-				latest[m.ThreadTS] = m.TS
+			switch {
+			case m.User == Me:
+				mine[root] = true
+				delete(latest, root)
+			case mine[root] && m.IsReply():
+				latest[root] = m.TS
+			}
+			if m.User != Me && strings.Contains(m.Text, "<@"+Me+">") || w.Follows[c.ID+"/"+root] {
+				mine[root] = true
 			}
 		}
 		for root, ts := range latest {

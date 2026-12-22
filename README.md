@@ -168,8 +168,10 @@ Slack's `⌘` keys (`⌘b`, `⌘i`, `⌘⇧x`, ...) also work in terminals that 
 
 ## Notifications
 
-When something arrives for you (a mention, a DM, or a reply in a thread
-you're in), slk shows a toast. If the terminal isn't in focus, it also puts
+When something arrives for you, slk shows a toast. That means a mention, a
+DM, a keyword of yours, or a reply in a thread you follow: one you wrote in,
+one under your message, one you were mentioned in, or one you followed in
+Slack. If the terminal isn't in focus, it also puts
 up a desktop notification. If the terminal is in focus, it rings the bell
 instead. Terminals that don't report focus are treated as out of focus.
 
