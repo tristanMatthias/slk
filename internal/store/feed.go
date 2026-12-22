@@ -34,6 +34,7 @@ type feed struct {
 	byThread map[string]string         // channel/thread → key
 	byConv   map[string]string         // channel → key, for DMs
 	marked   map[string]time.Time      // keys you've just marked
+	oldest   string                    // how far back what was read of it goes, if not all of it
 
 	reconnected bool // the session's been taken again this run, after it stopped working
 }
@@ -66,6 +67,7 @@ func (s *Store) reconnect() tea.Cmd {
 type feedMsg struct {
 	items []slack.FeedItem
 	err   error
+	more  bool // Slack's inbox goes back further than was read
 }
 
 // HasFeed is whether Slack's own Activity read state is known.
@@ -83,13 +85,13 @@ func (s *Store) loadFeed() tea.Cmd {
 			items, next, err := s.Slack.ActivityFeed(feedPerPage, cursor)
 			all = append(all, items...)
 			if err != nil {
-				return feedMsg{all, err}
+				return feedMsg{all, err, true}
 			}
 			if cursor = next; cursor == "" {
 				break
 			}
 		}
-		return feedMsg{all, nil}
+		return feedMsg{all, nil, cursor != ""}
 	}
 }
 
@@ -127,6 +129,14 @@ func (s *Store) fed(msg feedMsg) tea.Cmd {
 		}
 	}
 	f.has = true
+	f.oldest = ""
+	if msg.more { // anything older than this is past what was read of it
+		for _, it := range msg.items {
+			if f.oldest == "" || it.TS != "" && slack.CmpTS(it.TS, f.oldest) < 0 {
+				f.oldest = it.TS
+			}
+		}
+	}
 	if s.todoDirty {
 		s.todoDirty = false
 		s.saveTodo()

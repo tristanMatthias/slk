@@ -3,6 +3,8 @@ package store
 import (
 	"slices"
 	"strconv"
+	"strings"
+	"time"
 
 	tea "charm.land/bubbletea/v2"
 
@@ -62,9 +64,18 @@ func (s *Store) saveTodo() {
 			delete(s.viewed, k)
 		}
 	}
+	for k, ts := range s.readTo { // remembered mentions long off the list
+		if strings.HasPrefix(k, "msg-") && time.Since(slack.TSTime(ts)) > keepRead {
+			delete(s.readTo, k)
+		}
+	}
 	viewed, readTo, saved := clone(s.viewed), clone(s.readTo), slices.Clone(s.saved)
 	go func() { viewedSetting.Set(viewed); readToSetting.Set(readTo); savedSetting.Set(saved) }()
 }
+
+// keepRead is how long a mention's read state is remembered: longer than
+// your activity goes back.
+const keepRead = 30 * 24 * time.Hour
 
 func clone[V any](m map[string]V) map[string]V {
 	out := make(map[string]V, len(m))
@@ -100,14 +111,52 @@ func (s *Store) Viewed(m slack.Message) bool {
 		to, ok := s.readTo[it.Key]
 		return !it.Unread || ok && slack.CmpTS(m.TS, to) <= 0
 	}
+	// Slack's inbox is read only so far back (150 items): what's slipped out
+	// of it keeps the read state it had, and what's older than it reaches is
+	// past, as in Slack's own Activity.
+	if _, ok := s.readTo[msgKey(m)]; ok {
+		return true
+	}
+	if to, ok := s.readTo[s.itemKey(m)]; ok && slack.CmpTS(m.TS, to) <= 0 {
+		return true
+	}
+	if s.feed.has && s.feed.oldest != "" && slack.CmpTS(m.TS, s.feed.oldest) < 0 {
+		return true
+	}
 	return m.Reacted(MarkViewed, s.Me.Data.UserID) // from before: your 👀
+}
+
+// msgKey is where a mention Slack has said is read is remembered.
+func msgKey(m slack.Message) string { return "msg-" + m.Channel + "-" + m.TS }
+
+// itemKey is the key of Slack's item a thread reply or DM is in, as Slack
+// makes it: thread_v2-C1-170.1, dm-D1.
+func (s *Store) itemKey(m slack.Message) string {
+	if c, _ := s.Conv(m.Channel); c.IsDM() || c.Kind == slack.KindGroup {
+		return "dm-" + m.Channel
+	}
+	if m.IsReply() {
+		return "thread_v2-" + m.Channel + "-" + m.ThreadTS
+	}
+	return ""
 }
 
 // sawRead notes a thread or DM Slack says is read: all it had is viewed,
 // even once something new comes in.
 func (s *Store) sawRead(it slack.FeedItem) {
 	s.loadTodo()
-	if !grouped(it) || it.Unread || it.FeedTS == "" {
+	if it.Unread {
+		return
+	}
+	if !grouped(it) { // a mention: remembered for when it's slipped out of the inbox
+		k := msgKey(slack.Message{Channel: it.Channel, TS: it.TS})
+		if _, ok := s.readTo[k]; !ok && it.TS != "" {
+			s.readTo[k] = it.TS
+			s.todoDirty = true
+		}
+		return
+	}
+	if it.FeedTS == "" {
 		return
 	}
 	if to, ok := s.readTo[it.Key]; !ok || slack.CmpTS(it.FeedTS, to) > 0 {
@@ -222,7 +271,7 @@ func (s *Store) setViewed(on bool, ms []slack.Message) tea.Cmd {
 		case on:
 			s.viewed[m.Key()] = true
 		default:
-			delete(s.viewed, m.Key())
+			s.viewed[m.Key()] = false // over what Slack had said, or its age
 			if m.Reacted(MarkViewed, me) {
 				cmds = append(cmds, s.React(m, MarkViewed, false))
 			}
